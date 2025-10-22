@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Juros - Banco Virtual</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --azul: #004aad;
+      --azul-claro: #0ea5e9;
+      --cinza-claro: #f5f6fa;
+      --cinza: #dfe6e9;
+      --texto: #2f3640;
+    }
+
+    body {
+      margin: 0;
+      background: linear-gradient(180deg, #f9fafb 0%, #e3f2fd 100%);
+      font-family: "Segoe UI", Roboto, sans-serif;
+      color: var(--texto);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 40px 20px;
+      min-height: 100vh;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      max-width: 900px;
+      width: 100%;
+      padding: 30px 40px;
+      animation: fadeIn 0.8s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--azul);
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    h2 {
+      color: var(--azul);
+      font-size: 1.2rem;
+      margin-top: 30px;
+      border-left: 4px solid var(--azul);
+      padding-left: 10px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 20px;
+      margin-top: 20px;
+    }
+
+    label {
+      font-weight: 500;
+      font-size: 0.9rem;
+      color: #333;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      margin-top: 6px;
+      border: 1px solid var(--cinza);
+      border-radius: 8px;
+      font-size: 1rem;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--azul-claro);
+      box-shadow: 0 0 0 3px rgba(14,165,233,0.2);
+    }
+
+    button {
+      margin-top: 25px;
+      background: var(--azul);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 25px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background: var(--azul-claro);
+    }
+
+    .result {
+      margin-top: 30px;
+      background: var(--cinza-claro);
+      padding: 20px;
+      border-radius: 10px;
+      line-height: 1.6;
+    }
+
+    .highlight {
+      color: var(--azul);
+      font-weight: 600;
+    }
+
+    canvas {
+      margin-top: 25px;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #777;
+      margin-top: 25px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>💰 Simulador de Juros</h1>
+    <p style="text-align:center; color:#555;">Compare o rendimento de juros simples e compostos e descubra qual é mais vantajoso.</p>
+
+    <h2>Configurações</h2>
+    <div class="grid">
+      <div>
+        <label>Tipo de cálculo:</label>
+        <select id="tipo">
+          <option value="comparar">Comparar (ambos)</option>
+          <option value="simples">Juros Simples</option>
+          <option value="composto">Juros Compostos</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Capital inicial (R$):</label>
+        <input type="number" id="capital" value="90000">
+      </div>
+
+      <div>
+        <label>Taxa anual (Simples) %:</label>
+        <input type="number" id="taxaSimples" value="14">
+      </div>
+
+      <div>
+        <label>Taxa anual (Composto) %:</label>
+        <input type="number" id="taxaComposta" value="13.6">
+      </div>
+
+      <div>
+        <label>Tempo (anos):</label>
+        <input type="number" id="anos" value="5">
+      </div>
+
+      <div>
+        <label>Capitalizações por ano (composto):</label>
+        <select id="freq">
+          <option value="1">Anual</option>
+          <option value="2">Semestral</option>
+          <option value="4">Trimestral</option>
+          <option value="12">Mensal</option>
+          <option value="365">Diário</option>
+        </select>
+      </div>
+    </div>
+
+    <button onclick="calcular()">Simular</button>
+
+    <div class="result" id="resultado"></div>
+    <canvas id="grafico"></canvas>
+
+    <div class="footer">
+      © 2025 Banco Virtual | Simulação ilustrativa. Não substitui orientação financeira profissional.
+    </div>
+  </div>
+
+  <script>
+    let chart;
+
+    function calcular() {
+      const tipo = document.getElementById("tipo").value;
+      const capital = parseFloat(document.getElementById("capital").value);
+      const taxaSimples = parseFloat(document.getElementById("taxaSimples").value) / 100;
+      const taxaComposta = parseFloat(document.getElementById("taxaComposta").value) / 100;
+      const anos = parseInt(document.getElementById("anos").value);
+      const freq = parseInt(document.getElementById("freq").value);
+
+      const labels = Array.from({ length: anos + 1 }, (_, i) => i + "º ano");
+      const simplesData = [];
+      const compostoData = [];
+
+      for (let t = 0; t <= anos; t++) {
+        simplesData.push(capital * (1 + taxaSimples * t));
+        compostoData.push(capital * Math.pow(1 + taxaComposta / freq, freq * t));
+      }
+
+      const finalSimples = simplesData[simplesData.length - 1];
+      const finalComposto = compostoData[compostoData.length - 1];
+
+      let melhor = "";
+      if (tipo === "comparar") {
+        melhor =
+          finalComposto > finalSimples
+            ? "💎 Juros Compostos rendem mais."
+            : finalComposto < finalSimples
+            ? "📈 Juros Simples rendem mais."
+            : "⚖️ Ambos rendem igualmente.";
+      } else if (tipo === "simples") {
+        melhor = `Montante final: R$ ${finalSimples.toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+      } else {
+        melhor = `Montante final: R$ ${finalComposto.toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+      }
+
+      document.getElementById("resultado").innerHTML = `
+        <strong>Resumo da Simulação:</strong><br>
+        Capital inicial: <span class="highlight">R$ ${capital.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span><br>
+        Taxa simples: ${(taxaSimples * 100).toFixed(2)}% a.a | 
+        Taxa composta: ${(taxaComposta * 100).toFixed(2)}% a.a<br>
+        Prazo: ${anos} anos<br>
+        Capitalizações/ano: ${freq}<br><br>
+        <strong>${melhor}</strong>
+      `;
+
+      const ctx = document.getElementById("grafico").getContext("2d");
+      if (chart) chart.destroy();
+
+      const datasets = [];
+      if (tipo === "simples" || tipo === "comparar") {
+        datasets.push({
+          label: "Juros Simples",
+          data: simplesData,
+          borderColor: "#1f2937",
+          backgroundColor: "rgba(31,41,55,0.1)",
+          tension: 0.3,
+          fill: false,
+        });
+      }
+      if (tipo === "composto" || tipo === "comparar") {
+        datasets.push({
+          label: "Juros Compostos",
+          data: compostoData,
+          borderColor: "#0ea5e9",
+          backgroundColor: "rgba(14,165,233,0.1)",
+          tension: 0.3,
+          fill: false,
+        });
+      }
+
+      chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets,
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: "top" },
+            title: {
+              display: true,
+              text: "Evolução do Montante",
+              font: { size: 16, weight: "bold" },
+            },
+          },
+          scales: {
+            y: {
+              ticks: {
+                callback: (value) => "R$ " + value.toLocaleString(),
+              },
+            },
+          },
+        },
+      });
+    }
+
+    window.onload = calcular;
+  </script>
+</body>
+</html>
